@@ -187,7 +187,7 @@ function saveFile_(f, title, allowed) {
   try { bytes = Utilities.base64Decode(data); } catch (x) { throw err_('BAD_FILE', 'ファイルを読めませんでした。'); }
   var name = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyyMMdd_HHmmss') + '_' +
     title.replace(/[\\\/:*?"<>|\s]+/g, '_').slice(0, 30) + '.' + MIME_EXT_[mime];
-  var file = DriveApp.getFolderById(prop_('DRIVE_FOLDER_ID')).createFile(Utilities.newBlob(bytes, mime, name));
+  var file = DriveApp.getFolderById(idOf_(prop_('DRIVE_FOLDER_ID'))).createFile(Utilities.newBlob(bytes, mime, name));
   return { id: file.getId(), mime: mime, name: name };
 }
 

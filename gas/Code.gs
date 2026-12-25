@@ -32,6 +32,41 @@ function setup() {
   console.log('初期設定が終わりました。続けて ADMIN_EMAILS、GEMINI_API_KEY_1〜3、APP_URL をスクリプトプロパティに入れてください。');
 }
 
+/**
+ * うまく動かないときに、GASエディタから手動で実行する。
+ * どこで止まっているかが「実行ログ」に出る。APIキーなどの値そのものは出さない。
+ */
+function checkSetup() {
+  var ng = 0;
+  function step(name, fn) {
+    try { console.log('OK  ' + name + '： ' + fn()); }
+    catch (x) { ng++; console.log('NG  ' + name + '： ' + (x && x.message ? x.message : x)); }
+  }
+  function need(v, msg) { if (!v) throw new Error(msg); return v; }
+  step('SPREADSHEET_ID', function () { need(prop_('SPREADSHEET_ID'), '空です。setup を実行してください'); return '入っています'; });
+  step('スプレッドシートを開く', function () { return SpreadsheetApp.openById(idOf_(prop_('SPREADSHEET_ID'))).getName(); });
+  step('シートの用意', function () { return ['Users', 'Items', 'Logs'].map(function (n) { return n + ' ' + Math.max(0, sheet_(n).getLastRow() - 1) + '件'; }).join('、'); });
+  step('会員シートを読む', function () { return readAll_('Users').length + '人'; });
+  step('Driveのフォルダ', function () { return DriveApp.getFolderById(idOf_(prop_('DRIVE_FOLDER_ID'))).getName(); });
+  step('PEPPER', function () { need(prop_('PEPPER'), '空です。setup を実行してください'); return '入っています'; });
+  step('パスワードの処理', function () { return need(verifyHash_('test1234', makeHash_('test1234')), '一致しません') && '正常'; });
+  step('キャッシュとロック', function () {
+    CacheService.getScriptCache().put('check', '1', 60);
+    return withLock_(function () { return '正常'; });
+  });
+  step('メール', function () { return '今日あと' + need(MailApp.getRemainingDailyQuota(), '今日の送信上限に達しています') + '通'; });
+  step('ADMIN_EMAILS', function () { need(prop_('ADMIN_EMAILS'), '空です'); return '入っています'; });
+  step('Gemini APIキー', function () { return need(geminiKeys_().length, '1本も入っていません') + '本'; });
+  step('APP_URL', function () { return need(prop_('APP_URL'), '空です（なくても動きますが、メールにURLが載りません）'); });
+  console.log(ng ? 'NG が ' + ng + ' 件あります。いちばん上の NG から直してください。' : 'すべてOKです。コードを直した直後なら、新しいバージョンでデプロイしてください。');
+}
+
+/** URLがまるごと貼られていても、IDの部分だけを取り出す */
+function idOf_(v) {
+  var m = /\/(?:d|folders)\/([\w-]{10,})/.exec(v);
+  return m ? m[1] : v;
+}
+
 function prop_(key, fallback) {
   var v = PropertiesService.getScriptProperties().getProperty(key);
   return v === null || v === undefined || v === '' ? (fallback === undefined ? '' : fallback) : String(v).trim();
@@ -68,6 +103,9 @@ function doPost(e) {
   } catch (x) {
     if (x && x.appCode) return json_({ ok: false, code: x.appCode, message: x.message });
     console.error(x && x.stack ? x.stack : x);
+    if (/permission|authoriz|権限|承認/i.test(String(x && x.message))) {
+      return json_({ ok: false, code: 'NOT_AUTHORIZED', message: 'サーバーの権限の承認がまだです。管理者の方は、GASで setup を実行し、出てきた画面で承認してください。' });
+    }
     return json_({ ok: false, code: 'SERVER', message: 'サーバーで問題が起きました。少し待ってからもう一度お試しください。' });
   }
 }
@@ -146,7 +184,11 @@ function sheet_(name) {
   if (!SS_CACHE_) {
     var id = prop_('SPREADSHEET_ID');
     if (!id) throw err_('NOT_SETUP', 'サーバーの初期設定がまだです。GASで setup を実行してください。');
-    SS_CACHE_ = SpreadsheetApp.openById(id);
+    try { SS_CACHE_ = SpreadsheetApp.openById(idOf_(id)); }
+    catch (x) {
+      console.error(x && x.stack ? x.stack : x);
+      throw err_('SHEET_OPEN', 'データの保存先を開けません。管理者の方は、GASで checkSetup を実行して原因を確かめてください。');
+    }
   }
   var sh = SS_CACHE_.getSheetByName(name);
   if (!sh) {
