@@ -343,6 +343,16 @@ function contactRemove_(p, ctx) {
   });
 }
 
+/** 保存した分け方の案 */
+function plan_(v) {
+  if (!v || typeof v !== 'object' || !Array.isArray(v.target)) return null;
+  var o = { id: str_(v.id, 20), target: v.target.slice(0, 41).map(function (n) { return Math.min(100, Math.max(0, Number(n) || 0)); }), even: v.even !== false, holder: {} };
+  Object.keys(v.holder || {}).slice(0, 200).forEach(function (k) {
+    if (/^i_[a-z0-9]{8,30}$/.test(k)) o.holder[k] = v.holder[k] === 'pool' ? 'pool' : int_(v.holder[k], 0, 40) || 0;
+  });
+  return o;
+}
+
 /** 相続ケース（誰の相続か）と、家族構成などの試算条件 */
 function saveCases_(p, ctx) {
   var list = (Array.isArray(p.cases) ? p.cases : []).slice(0, 10).map(function (c) {
@@ -358,8 +368,10 @@ function saveCases_(p, ctx) {
       deathDate: date_(c.deathDate),
       spouseRate: c.spouseRate === null || c.spouseRate === undefined || c.spouseRate === '' ? null : int_(c.spouseRate, 0, 100),
       done: (Array.isArray(c.done) ? c.done : []).filter(function (x, i, a) {
-        return ['renounce', 'income', 'tax', 'registry'].indexOf(x) !== -1 && a.indexOf(x) === i;
-      })
+        return /^[a-z]{2,20}$/.test(x) && a.indexOf(x) === i;
+      }).slice(0, 60),
+      names: (Array.isArray(c.names) ? c.names : []).slice(0, 41).map(function (n) { return str_(n, 20); }),
+      plan: plan_(c.plan)
     };
   });
   return editMe_(ctx, function (u) { u.cases = list; });

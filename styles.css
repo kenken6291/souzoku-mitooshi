@@ -242,3 +242,53 @@ a{color:var(--green-d)}
 #rows .memo{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 #rows .memo.all{display:block}
 @media (max-width:860px){.scroll td .plain{padding-inline:.5rem}}
+
+.val-call{display:flex;flex-wrap:wrap;gap:.3rem .8rem;align-items:center}
+.val-call .fine{margin:0}
+#f-val legend{font-size:1.1rem;border-bottom:1.5px solid var(--green);width:100%;padding-bottom:.2rem;margin-bottom:.6rem}
+#f-val fieldset>*+*{margin-top:.8rem}
+#f-val .grid{align-items:start}
+#val-out h3{margin-top:1.2rem}
+
+/* 分け方・手続き */
+.case-bar{margin-bottom:1.4rem}
+#deadline .notice{margin-top:0!important}
+h2.gap{margin-top:2.2rem}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.8rem}
+.plan{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:.3rem;padding:.9rem 1rem;text-align:left;font-weight:400;color:var(--ink);border-color:var(--rule)}
+.plan b{font-size:1.1rem}
+.plan[aria-pressed=true]{border:3px solid var(--green);padding:calc(.9rem - 1.5px) calc(1rem - 1.5px);background:var(--form)}
+.plan .pt{display:flex;justify-content:space-between;gap:.6rem;border-top:1px solid var(--rule);padding-top:.3rem}
+.plan .pt:nth-child(3){margin-top:auto}
+.dv{background:var(--white)}
+.scroll .dv{border:1.5px solid var(--green);font-size:1rem;margin-bottom:0}
+.scroll .dv th,.scroll .dv td{padding:.5rem .9rem;text-align:right}
+.scroll .dv th[scope=row]{text-align:left;font-weight:400;position:sticky;left:0;background:inherit}
+.dv tr{background:var(--white)}
+.dv .sumrow{background:var(--form);font-weight:700}
+.dv .sumrow th[scope=row]{font-weight:700!important}
+.dv .taxrow td{color:var(--seal);font-weight:700}
+.notes{padding-left:1.3rem;margin-top:1rem}
+.notes li+li{margin-top:.3rem}
+.ratio{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:.8rem;margin-bottom:.8rem}
+.who{display:grid;grid-template-columns:minmax(0,1fr) minmax(8rem,12rem);gap:.8rem;align-items:center;padding:.4rem 0;border-top:1px solid var(--rule)}
+.who select{margin:0}
+.phase{margin-top:2rem}
+.step{background:var(--white);border:1px solid var(--rule);border-left:5px solid var(--green);padding:0 1rem}
+.step+.step{border-top:0}
+.step summary{padding:.8rem 0;line-height:1.5}
+.step summary b{margin-right:.8rem}
+.step summary span{font-weight:400;color:var(--sub);display:inline-block}
+.step em{font-style:normal;font-weight:700;color:var(--seal);margin-left:.5rem}
+.step.ok{border-left-color:var(--rule)}
+.step.ok summary b{font-weight:400}
+.step p,.step dl{max-width:44rem}
+.step dl{display:grid;grid-template-columns:8em 1fr;gap:.3rem .8rem;margin:.8rem 0}
+.step dt{font-weight:700}
+.step dd{margin:0}
+.step>:last-child{margin-bottom:.8rem}
+.advs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:1.4rem 2rem}
+.advs h3{margin-top:0}
+.advs p+p{margin-top:.2rem}
+@media (max-width:860px){.tabs button{font-size:min(.78rem,3.1vw)}}
+@media (max-width:480px){.step dl{grid-template-columns:1fr;gap:0}.step dd+dt{margin-top:.5rem}.step summary span{display:block}.scroll .dv th,.scroll .dv td{padding:.5rem .6rem}}

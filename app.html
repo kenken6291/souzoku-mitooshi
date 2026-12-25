@@ -23,8 +23,10 @@
 
 <nav class="tabs" id="tabs" hidden aria-label="メニュー">
   <button type="button" data-tab="home">見通し</button>
-  <button type="button" data-tab="list">一覧と共有</button>
-  <button type="button" data-tab="add" class="add">登録する</button>
+  <button type="button" data-tab="divide">分け方</button>
+  <button type="button" data-tab="steps">手続き</button>
+  <button type="button" data-tab="list">一覧</button>
+  <button type="button" data-tab="add">登録</button>
   <button type="button" data-tab="voice">読み上げ</button>
   <button type="button" data-tab="settings">設定</button>
 </nav>
@@ -33,11 +35,11 @@
   <p id="loading" class="loading">読み込んでいます</p>
 
   <section id="t-shared" hidden></section>
+    <div class="case-bar" id="case-bar" hidden><label>だれの相続<select id="case-select"></select></label>
+    <button type="button" id="case-edit">家族構成と日付</button>
+    <button type="button" class="plain" id="case-new">別の相続を追加</button></div>
 
   <section id="t-home" hidden>
-    <div class="case-bar"><label>だれの相続<select id="case-select"></select></label>
-      <button type="button" id="case-edit">家族構成と日付</button>
-      <button type="button" class="plain" id="case-new">別の相続を追加</button></div>
     <div id="alerts"></div>
     <div id="deadline"></div>
     <div class="cols">
@@ -54,6 +56,16 @@
       </div>
     </div>
     <section class="block" id="earth"></section>
+  </section>
+
+  <section id="t-divide" hidden>
+    <h1>分け方の案</h1>
+    <div id="dv-body"></div>
+  </section>
+
+  <section id="t-steps" hidden>
+    <h1>手続きの順番と相談先</h1>
+    <div id="st-body"></div>
   </section>
 
   <section id="t-list" hidden>
@@ -100,6 +112,7 @@
         <label data-for="asset event">分類<select name="kind"></select></label>
         <label>名前<input name="title" maxlength="80" required></label>
         <label data-for="asset event"><span id="amount-label">金額</span><span class="unit"><input name="amount" inputmode="numeric" autocomplete="off"><i>円</i></span><small id="amount-read"></small></label>
+        <div class="w2 val-call" data-kind="land building rental"><button type="button" id="val-open">評価額を自動で試算する</button><span id="val-how" class="fine"></span></div>
         <label><span id="date-label">日付</span><input name="date" type="date"></label>
         <label data-for="asset">だれの相続の財産<select name="caseId"></select></label>
         <label data-kind="land building rental realestate registry" class="w2">所在地<input name="address" maxlength="200"></label>
@@ -177,6 +190,53 @@
   <div class="actions"><button class="primary">保存する</button><button type="button" class="plain" data-close>やめる</button><button type="button" class="danger" id="case-del">この相続を消す</button></div>
 </form></dialog>
 
+<dialog id="d-val" class="modal"><form id="f-val" novalidate>
+  <h2>評価額の試算</h2>
+  <p>わかるところだけ入れてください。住所と面積だけでも、近くの公示地価から試算できます。</p>
+  <label class="check" data-v="rental"><input type="checkbox" name="withLand" checked><span>土地も持っている（建物と合わせて試算する）</span></label>
+  <label class="check"><input type="checkbox" name="isMansion"><span>分譲マンションの1室</span></label>
+
+  <fieldset data-v="land"><legend>土地</legend>
+    <label>所在地<input name="address" maxlength="200" placeholder="例：東京都世田谷区桜1丁目2-3"></label>
+    <div class="grid">
+      <label data-v="house">土地の面積<span class="unit"><input name="area" inputmode="decimal"><i>㎡</i></span></label>
+      <label data-v="landonly">土地の使い方<select name="use"><option value="own">自宅や空き地など、自分で使う</option><option value="rented">アパートなど、貸している建物がある</option><option value="leased">土地を人に貸している</option><option value="lease">土地を借りている（借地権）</option></select></label>
+      <label data-v="lease">借地権割合<select name="lease"><option value="90">A 90%</option><option value="80">B 80%</option><option value="70">C 70%</option><option value="60" selected>D 60%</option><option value="50">E 50%</option><option value="40">F 40%</option><option value="30">G 30%</option></select><small>路線価図にある記号。わからなければDのまま</small></label>
+    </div>
+    <details><summary>路線価や通知書の数字を入れる（より正確です）</summary>
+      <div class="grid">
+        <label>路線価<span class="unit"><input name="line" inputmode="numeric"><i>千円</i></span><small>路線価図の「300D」なら300</small></label>
+        <label>固定資産税評価額（土地）<span class="unit"><input name="landFixed" inputmode="numeric"><i>円</i></span><small>通知書の「評価額」。「課税標準額」ではありません</small></label>
+        <label data-v="house">奥行<span class="unit"><input name="depth" inputmode="decimal"><i>m</i></span></label>
+        <label data-v="house">間口（道路に接する長さ）<span class="unit"><input name="width" inputmode="decimal"><i>m</i></span></label>
+        <label>評価倍率<span class="unit"><input name="ratio" inputmode="decimal"><i>倍</i></span><small>路線価のない地域だけ</small></label>
+      </div>
+      <p class="fine"><a href="https://www.rosenka.nta.go.jp/" target="_blank" rel="noopener noreferrer">国税庁の路線価図・評価倍率表を開く</a></p></details>
+  </fieldset>
+
+  <fieldset data-v="mansion"><legend>マンション</legend><div class="grid">
+    <label>敷地全体の面積<span class="unit"><input name="site" inputmode="decimal"><i>㎡</i></span></label>
+    <label>敷地の持分<input name="siteShare" placeholder="例：7234/1000000"><small>登記の「敷地権の割合」</small></label>
+    <label>専有面積<span class="unit"><input name="own" inputmode="decimal"><i>㎡</i></span></label>
+    <label>建物の総階数<span class="unit"><input name="floors" inputmode="numeric"><i>階</i></span></label>
+    <label>部屋のある階<span class="unit"><input name="floor" inputmode="numeric"><i>階</i></span></label></div></fieldset>
+
+  <fieldset data-v="age"><legend>建物</legend><div class="grid">
+    <label>建てた年（西暦）<span class="unit"><input name="year" inputmode="numeric" placeholder="例：1998"><i>年</i></span></label>
+    <label>建てた月<span class="unit"><input name="month" inputmode="numeric"><i>月</i></span></label>
+    <label data-v="building">固定資産税評価額（家屋）<span class="unit"><input name="houseFixed" inputmode="numeric"><i>円</i></span><small>わかれば、これがそのまま評価額になります</small></label>
+    <label data-v="guess">構造<select name="structure"><option value="wood">木造</option><option value="light">軽量鉄骨造</option><option value="steel">鉄骨造</option><option value="rc">鉄筋コンクリート造</option></select></label>
+    <label data-v="guess house"><span>延べ床面積</span><span class="unit"><input name="floorArea" inputmode="decimal"><i>㎡</i></span></label>
+    <label class="check" data-v="guess house"><input type="checkbox" name="apartment"><span>アパートなどの共同住宅</span></label></div></fieldset>
+
+  <div class="grid"><label>この財産の持分<input name="share" placeholder="全部なら空欄。例：1/2"></label>
+    <label data-v="rent">貸している割合<span class="unit"><input name="rent" inputmode="numeric" placeholder="100"><i>%</i></span></label></div>
+  <p class="error" role="alert"></p>
+  <button class="primary wide">試算する</button>
+  <div id="val-out" hidden></div>
+  <div class="actions"><button type="button" class="primary" id="val-use" hidden>この金額を使う</button><button type="button" class="plain" data-close>閉じる</button></div>
+</form></dialog>
+
 <dialog id="d-share" class="modal"><form id="f-share" novalidate>
   <h2>公開範囲</h2><p id="share-name"></p>
   <div class="choices">
@@ -205,8 +265,11 @@
 <dialog id="d-guide" class="modal"><h2>使い方</h2>
   <ol class="guide">
     <li><details open><summary>家族構成を入れる</summary><p>「見通し」の「家族構成と日付」で、配偶者の有無と子の人数などを入れます。亡くなった日を入れると、3か月、4か月、10か月の期限が出ます。</p></details></li>
-    <li><details><summary>写真や声で登録する</summary><p>「登録する」で通知書などの写真を選び、「AIで読み取る」を押します。声なら「話し始める」を押して、間が空いても気にせず話し、「確定」を押します。</p><p>読み取った内容は必ず元の書類と見比べ、直してから登録してください。</p></details></li>
-    <li><details><summary>見せる相手を決める</summary><p>登録した内容は、すべて非公開で始まります。家族に見せるには、まず「設定」で相手の会員コードを追加します。次に「一覧と共有」のスイッチを入れ、相手を選びます。スイッチを切ると、すぐ非公開に戻ります。</p></details></li>
+    <li><details><summary>写真や声で登録する</summary><p>「登録」で通知書などの写真を選び、「AIで読み取る」を押します。声なら「話し始める」を押して、間が空いても気にせず話し、「確定」を押します。</p><p>読み取った内容は必ず元の書類と見比べ、直してから登録してください。</p></details></li>
+    <li><details><summary>不動産の評価額を試算する</summary><p>「登録」で分類を土地、建物、人に貸している不動産のどれかにし、「評価額を自動で試算する」を押します。住所と面積だけなら近くの公示地価から、路線価や固定資産税評価額を入れるとより正確に出ます。</p></details></li>
+    <li><details><summary>分け方の案を見る</summary><p>「分け方」に、法定相続分どおり、配偶者に多く、などの案が自動で出ます。割合や、だれが何を受け取るかを変えると、税と代償金を計算し直します。「家族に見せるメモにする」で、そのまま共有できます。</p></details></li>
+    <li><details><summary>手続きを確かめる</summary><p>「手続き」に、何を、いつまでに、どこで行うかが順番に出ます。終わったものは「済んだ」にします。相談先の電話番号もここにあります。</p></details></li>
+    <li><details><summary>見せる相手を決める</summary><p>登録した内容は、すべて非公開で始まります。家族に見せるには、まず「設定」で相手の会員コードを追加します。次に「一覧」のスイッチを入れ、相手を選びます。スイッチを切ると、すぐ非公開に戻ります。</p></details></li>
     <li><details><summary>LINEで送る</summary><p>公開した項目の「リンクを送る」から、LINEを選びます。非公開に戻すと、それまでに送ったリンクは使えなくなります。</p></details></li>
     <li><details><summary>読み上げて聞く</summary><p>「読み上げ」で文章を入れて「音声を作る」を押します。作った音声は端末に保存することも、Google Driveに残すこともできます。</p></details></li>
     <li><details><summary>不動産を空から見る</summary><p>Google Earth Studioで作った動画をGoogle Driveに置き、共有リンクを資産の「映像」欄に貼ります。家族にも見せるときは、Drive側でもその動画を「リンクを知っている全員」にしてください。</p></details></li>
@@ -217,6 +280,9 @@
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script src="tax.js"></script>
+<script src="valuation.js"></script>
+<script src="division.js"></script>
+<script src="procedures.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

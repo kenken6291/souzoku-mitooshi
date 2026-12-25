@@ -7,7 +7,7 @@
  * 保存しただけでは公開中のURLに反映されません。
  */
 
-var SERVER_VERSION = 'v1.0.0';
+var SERVER_VERSION = 'v1.1.0';
 
 /* ------------------------------------------------------------------ */
 /* 初期設定                                                            */
@@ -57,6 +57,7 @@ function checkSetup() {
   step('メール', function () { return '今日あと' + need(MailApp.getRemainingDailyQuota(), '今日の送信上限に達しています') + '通'; });
   step('ADMIN_EMAILS', function () { need(prop_('ADMIN_EMAILS'), '空です'); return '入っています'; });
   step('Gemini APIキー', function () { return need(geminiKeys_().length, '1本も入っていません') + '本'; });
+  step('公示地価のAPIキー', function () { return need(prop_('REINFOLIB_API_KEY'), '空です（なくても動きますが、住所からの自動試算は使えません）') && '入っています'; });
   step('APP_URL', function () { return need(prop_('APP_URL'), '空です（なくても動きますが、メールにURLが載りません）'); });
   console.log(ng ? 'NG が ' + ng + ' 件あります。いちばん上の NG から直してください。' : 'すべてOKです。コードを直した直後なら、新しいバージョンでデプロイしてください。');
 }
@@ -135,6 +136,7 @@ function ROUTES_() {
 
     extractPhoto:   { auth: 'user', fn: extractPhoto_ },
     extractText:    { auth: 'user', fn: extractText_ },
+    landPrice:      { auth: 'user', fn: landPrice_ },
     explain:        { auth: 'user', fn: explain_ },
     narrate:        { auth: 'user', fn: narrate_ },
     tts:            { auth: 'user', fn: tts_ },

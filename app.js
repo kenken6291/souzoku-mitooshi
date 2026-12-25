@@ -10,7 +10,7 @@
     memo: [['memo', 'メモ']]
   };
   var HINTS = {
-    land: '金額は相続税評価額です。路線価 × 面積、または固定資産税評価額 × 倍率が目安になります。',
+    land: '金額は相続税評価額です。わからなければ「評価額を自動で試算する」で目安を出せます。宅地が対象で、田畑や山林には使えません。',
     building: '金額は固定資産税評価額です。固定資産税の通知書にある「評価額」を入れます。',
     rental: '日付には取得した日を入れてください。2027年1月1日以後の相続では、取得から5年以内の賃貸不動産の評価方法が変わります。',
     insurance: '法定相続人1人につき500万円まで非課税になる分は、自動で引きます。受け取る全額を入れてください。',
@@ -30,6 +30,8 @@
     var o = Math.floor(n / 1e8), m = Math.floor(n % 1e8 / 1e4), r = Math.round(n % 1e4);
     return (o ? o.toLocaleString() + '億' : '') + (m ? m.toLocaleString() + '万' : '') + (r ? r.toLocaleString() : '') + '円';
   }
+  /** 目安として見せる金額は1万円単位に丸める */
+  function about(n) { return Math.abs(n) < 5000 ? '0円' : man(Math.round(n / 1e4) * 1e4); }
   function today() { return new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
   function jdate(s) { var p = String(s || '').split('-'); return p.length === 3 ? +p[0] + '年' + +p[1] + '月' + +p[2] + '日' : ''; }
   function toHalf(s) { return String(s).replace(/[０-９．]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }); }
@@ -50,7 +52,7 @@
   /* ================================================================ */
   /* 画面の切り替え                                                    */
   /* ================================================================ */
-  var TABS = ['home', 'list', 'add', 'voice', 'settings'];
+  var TABS = ['home', 'divide', 'steps', 'list', 'add', 'voice', 'settings'];
   function go(tab) {
     S.tab = tab;
     $('#t-shared').hidden = true;
@@ -59,12 +61,15 @@
       if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     if (tab !== 'add') mic.stop(true);
-    render();
+    $('#case-bar').hidden = ['home', 'divide', 'steps'].indexOf(tab) < 0;
+    drawCases(); render();
     window.scrollTo(0, 0);
   }
   function render() {
     if (!S.me) return;
     if (S.tab === 'home') renderHome();
+    if (S.tab === 'divide') renderDivide();
+    if (S.tab === 'steps') renderSteps();
     if (S.tab === 'list') renderList();
     if (S.tab === 'add') renderForm();
     if (S.tab === 'voice') renderVoice();
@@ -98,12 +103,16 @@
     });
   }
 
-  function renderHome() {
-    var c = cur(), items = caseItems(c), t = today();
+  function drawCases() {
+    var c = cur();
     $('#case-select').innerHTML = S.me.cases.length
       ? S.me.cases.map(function (x) { return '<option value="' + esc(x.id) + '"' + (c && x.id === c.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('')
       : '<option>まだありません</option>';
     $('#case-new').hidden = !S.me.cases.length;
+  }
+
+  function renderHome() {
+    var c = cur(), items = caseItems(c), t = today();
     renderAlerts(t);
 
     /* 期限 */
@@ -123,7 +132,7 @@
           return '<div class="' + (d.id === 'tax' ? 'key' : '') + '"><span>' + d.name + '</span><b>' + jdate(d.date) + '</b><small' + (!done && n < 0 ? ' class="late"' : '') + '>' +
             (done ? '済み' : n < 0 ? '目安の期限を' + -n + '日過ぎています' : 'あと' + n + '日') + '（' + d.where + '）</small>' +
             '<label class="check"><input type="checkbox" data-done="' + d.id + '"' + (done ? ' checked' : '') + '><span>済んだ</span></label></div>';
-        }).join('') + '</div><p class="fine">期限は目安です。土日、祝日、年末年始に当たるときは、次の開庁日で表示しています（相続登記を除く）。当てはまらない手続きは「済んだ」にすると、お知らせが消えます。</p>';
+        }).join('') + '</div><p class="fine">期限は目安です。土日、祝日、年末年始に当たるときは、次の開庁日で表示しています（相続登記を除く）。当てはまらない手続きは「済んだ」にすると、お知らせが消えます。</p><div class="actions"><button type="button" data-jump="steps">手続きの順番と相談先を見る</button></div>';
     }
 
     renderCalc(c, items, t);
@@ -179,7 +188,7 @@
       (r.surcharge ? row('2割加算', yen(r.surcharge)) : '') +
       row('家族全員で納める目安', yen(r.due), 'due') + '</tbody></table>' +
       (notes.length ? '<ul>' + notes.map(function (n) { return '<li>' + n + '</li>'; }).join('') + '</ul>' : '') +
-      '<p class="fine">自分が登録した資産だけで計算しています。税率などは' + Tax.RULES.checked + 'に確認したものです。申告の前に税理士か税務署に確認してください。</p>';
+      '<div class="actions"><button type="button" data-jump="divide">分け方の案を見る</button></div><p class="fine">自分が登録した資産だけで計算しています。税率などは' + Tax.RULES.checked + 'に確認したものです。申告の前に税理士か税務署に確認してください。</p>';
   }
 
   function renderHoldings(items) {
@@ -209,8 +218,9 @@
     }).join('') + '</div>' : '<p>不動産に所在地や、Google Earth Studioで作った映像を付けると、ここで見られます。</p>');
   }
 
-  $('#case-select').onchange = function (e) { S.caseId = e.target.value; A.local.set('souzoku-mitooshi.case', S.caseId); renderHome(); };
+  $('#case-select').onchange = function (e) { S.caseId = e.target.value; A.local.set('souzoku-mitooshi.case', S.caseId); render(); };
   $('#t-home').addEventListener('click', function (e) {
+    var g = e.target.closest('[data-jump]'); if (g) go(g.dataset.jump);
     if (e.target.closest('[data-case-edit]')) editCase(cur());
     if (e.target.closest('[data-go-add]')) go('add');
     var p = e.target.closest('[data-paid]');
@@ -245,7 +255,7 @@
   }
   $('#case-edit').onclick = function () { editCase(cur()); };
   $('#case-new').onclick = function () { editCase(null); };
-  async function saveCases(cases) { S.me = (await api('saveCases', { cases: cases })).me; $('#d-case').close(); renderHome(); }
+  async function saveCases(cases) { S.me = (await api('saveCases', { cases: cases })).me; $('#d-case').close(); drawCases(); render(); }
   $('#f-case').onsubmit = function (e) {
     e.preventDefault();
     var f = e.target.elements, c = Object.assign({}, caseEditing);
@@ -266,6 +276,151 @@
     if (!confirm('「' + caseEditing.name + '」の家族構成と日付を消します。登録した資産は残り、ほかの相続に入ります。')) return;
     busy(e.target, '消しています', function () { return saveCases(S.me.cases.filter(function (x) { return x.id !== caseEditing.id; })); }, $('#f-case .error'));
   };
+
+  /* ================================================================ */
+  /* 分け方の案                                                        */
+  /* ================================================================ */
+  var DV = { caseId: '', plan: null };
+  function renderDivide() {
+    var c = cur(), items = caseItems(c), box = $('#dv-body');
+    if (!c || Division.people(c).length < 2) {
+      box.innerHTML = '<p class="notice">' + (c && Division.people(c).length ? '相続人が1人なので、分け方の案はありません。' : 'まず家族構成を入れてください。') + '</p><div class="actions"><button type="button" class="primary" data-dv="case">家族構成を入れる</button></div>';
+      return;
+    }
+    if (!items.some(function (i) { return i.amount && (Division.HARD[i.kind] || Division.EASY[i.kind]); })) {
+      box.innerHTML = '<p class="notice">金額の入った財産がまだありません。登録すると、分け方の案を自動で作ります。</p><div class="actions"><button type="button" class="primary" data-tab-go="add">財産を登録する</button></div>';
+      return;
+    }
+    var ps = Division.people(c), list = Division.plans(c, items, today());
+    if (DV.caseId !== c.id || !DV.plan || DV.plan.target.length !== ps.length) {
+      DV.caseId = c.id;
+      var sv = c.plan;
+      DV.plan = sv && sv.target.length === ps.length ? { id: sv.id, target: sv.target.map(function (x) { return x / 100; }), holder: Object.assign({}, sv.holder), even: sv.even } : clonePlan(list[0].plan);
+    }
+    var second = list[0].result.second !== null;
+    box.innerHTML = '<h2>自動で作った案</h2><div class="plans">' + list.map(function (p) {
+      var on = DV.plan.id === p.id;
+      return '<button type="button" class="plan" aria-pressed="' + on + '" data-plan="' + p.id + '"><b>' + p.name + '</b><span>' + p.note + '</span><span class="pt">今回の相続税<strong>' + about(p.result.tax) + '</strong></span>' +
+        (second ? '<span class="pt">配偶者の次の相続税<strong>' + about(p.result.second) + '</strong></span><span class="pt">合計<strong>' + about(p.result.tax + p.result.second) + '</strong></span>' : '') + '</button>';
+    }).join('') + '</div>' + (second ? '<p class="fine">「配偶者の次の相続税」は、配偶者が今回受け取った分をそのまま残して亡くなった場合の目安です。配偶者が前から持っている財産や、暮らしで使う分は入っていません。</p>' : '') +
+      '<h2 class="gap">受け取る内容</h2><div id="dv-detail"></div>';
+    drawDivide();
+  }
+  function clonePlan(p) { return { id: p.id, target: p.target.slice(), holder: Object.assign({}, p.holder), even: p.even !== false }; }
+  function pct(x) { return String(Math.round(x * 1000) / 10); }
+
+  function drawDivide() {
+    var c = cur(), items = caseItems(c), ps = Division.people(c), r = Division.evaluate(c, items, DV.plan, today()), notes = [];
+    var opt = function (sel, pool) {
+      return (pool ? '<option value="pool"' + (sel === 'pool' ? ' selected' : '') + '>割合に合わせて分ける</option>' : '') + ps.map(function (p, i) { return '<option value="' + i + '"' + (sel === i ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('');
+    };
+    var has = function (k) { return r.rows.some(function (x) { return Math.abs(x[k]) >= 1; }); };
+    var row = function (n, f, cls) { return '<tr class="' + (cls || '') + '"><th scope="row">' + n + '</th>' + r.rows.map(function (x) { return '<td>' + f(x) + '</td>'; }).join('') + '</tr>'; };
+    var m0 = function (v) { return Math.abs(v) < 5000 ? '0円' : (v < 0 ? '−' : '') + about(Math.abs(v)); };
+
+    r.rows.forEach(function (x) {
+      if (x.ready < -10000) notes.push('<b>' + esc(x.person.name) + '</b>さんは、受け取る現金だけでは代償金や税などに' + about(-x.ready) + 'ほど足りません。自分のお金で払えるか、割り当てを変えるかを考える必要があります。');
+      if (x.short) notes.push('<b>' + esc(x.person.name) + '</b>さんの受け取る分は、遺留分の目安（' + about(x.reserve) + '）を下回ります。全員が納得していれば成り立ちます。');
+      if (x.cut && x.person.role !== 'spouse') notes.push('<b>' + esc(x.person.name) + '</b>さんが自宅の土地を受け取る場合、小規模宅地等の特例は、同居していたことなどの条件を満たすときだけ使えます。');
+    });
+    if (has('named')) notes.push('死亡保険金と死亡退職金は、受取人が決まっている財産です。遺産分割の対象には入れず、税の計算にだけ入れています。');
+    if (has('debt')) notes.push('借入と葬式費用は、法定相続分で負担するものとして計算しています。');
+    if (r.rows.some(function (x) { return x.cut; })) notes.push('自宅の土地の減額を、その土地を受け取る人に当てています。そのため「見通し」の概算とは税額が違うことがあります。');
+
+    $('#dv-detail').innerHTML = '<div class="scroll"><table class="dv"><thead><tr><td></td>' + r.rows.map(function (x) { return '<th scope="col">' + esc(x.person.name) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      row('不動産など', function (x) { return m0(x.hard); }) + row('現金・預金・株', function (x) { return m0(x.cash); }) +
+      (has('comp') ? row('代償金<br><small>−は払う人</small>', function (x) { return m0(x.comp); }) : '') +
+      row('遺産から受け取る分', function (x) { return m0(x.gets) + '<br><small>' + (r.total ? pct(x.gets / r.total) : 0) + '%</small>'; }, 'sumrow') +
+      (has('named') ? row('保険金・退職金', function (x) { return m0(x.named); }) : '') + (has('debt') ? row('借入・葬式費用', function (x) { return m0(-x.debt); }) : '') +
+      row('相続税の目安', function (x) { return about(x.tax); }, 'taxrow') + row('引いた後に残る分', function (x) { return m0(x.after); }, 'sumrow') + '</tbody></table></div>' +
+      (notes.length ? '<ul class="notes">' + notes.map(function (n) { return '<li>' + n + '</li>'; }).join('') + '</ul>' : '') +
+      '<h2 class="gap">案を調整する</h2><div class="cols even"><div><h3>目標の割合</h3><div class="ratio">' + ps.map(function (p, i) {
+        return '<label>' + esc(p.name) + '<span class="unit"><input data-ratio="' + i + '" inputmode="decimal" value="' + pct(DV.plan.target[i]) + '"><i>%</i></span></label>';
+      }).join('') + '</div><p class="error" id="dv-err" role="alert"></p><button type="button" data-dv="ratio">この割合で計算する</button>' +
+      '<label class="check"><input type="checkbox" id="dv-even"' + (DV.plan.even ? ' checked' : '') + '><span>割り当てで生まれる差を、代償金でならす</span></label>' +
+      '<details><summary>相続人の名前を付ける</summary><div class="ratio">' + ps.map(function (p, i) { return '<label>' + p.label + '<input data-name="' + i + '" maxlength="20" value="' + esc(c.names && c.names[i] || '') + '"></label>'; }).join('') + '</div><button type="button" data-dv="names">名前を保存する</button></details></div>' +
+      '<div><h3>だれが受け取るか</h3>' + items.filter(function (i) { return r.holder[i.id] !== undefined && i.amount; }).map(function (i) {
+        return '<label class="who"><span>' + esc(i.title) + '<small>' + kindName(i) + '　' + man(i.amount) + (Division.NAMED[i.kind] ? '　受取人' : i.kind === 'gift' ? '　もらった人' : '') + '</small></span><select data-holder="' + esc(i.id) + '">' + opt(r.holder[i.id], Division.EASY[i.kind] || Division.HARD[i.kind]) + '</select></label>';
+      }).join('') + '</div></div>' +
+      '<div class="actions"><button type="button" class="primary" data-dv="save">この案を保存する</button><button type="button" data-dv="memo">家族に見せるメモにする</button></div>' +
+      '<p class="fine">計算の例であり、分け方をすすめるものではありません。実際の分け方は、遺言書があればその内容が基本になり、なければ相続人全員の話し合いで決めます。税額は特例の条件や評価で変わるので、協議書を作る前に税理士や弁護士に確認してください。</p>';
+  }
+
+  function planText() {
+    var c = cur(), items = caseItems(c), r = Division.evaluate(c, items, DV.plan, today()), ps = r.rows.map(function (x) { return x.person.name; });
+    return ['「' + c.name + '」の分け方の案（' + jdate(today()) + '時点の計算例）', ''].concat(r.rows.map(function (x, n) {
+      var own = items.filter(function (i) { return r.holder[i.id] === n && i.kind !== 'gift'; }).map(function (i) { return i.title; });
+      return '■ ' + ps[n] + '\n受け取るもの：' + own.concat(x.cash ? ['現金・預金・株から' + about(x.cash)] : []).join('、') + (Math.abs(x.comp) >= 1 ? '\n代償金：' + (x.comp < 0 ? '払う ' : '受け取る ') + about(Math.abs(x.comp)) : '') +
+        '\n遺産から受け取る分：' + about(x.gets) + '（' + (r.total ? pct(x.gets / r.total) : 0) + '%）\n相続税の目安：' + about(x.tax) + '\n';
+    })).concat(['相続税の合計の目安：' + about(r.tax), 'これは話し合いのための計算例です。決まった内容ではありません。']).join('\n');
+  }
+  async function saveCase(patch) {
+    var c = cur();
+    S.me = (await api('saveCases', { cases: S.me.cases.map(function (x) { return x.id === c.id ? Object.assign({}, x, patch) : x; }) })).me;
+  }
+  function planOut() { return { id: DV.plan.id, target: DV.plan.target.map(function (x) { return x * 100; }), holder: DV.plan.holder, even: DV.plan.even }; }
+
+  $('#t-divide').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.plan) {
+      DV.plan = clonePlan(Division.plans(cur(), caseItems(cur()), today()).filter(function (p) { return p.id === b.dataset.plan; })[0].plan);
+      renderDivide(); $('[data-plan="' + DV.plan.id + '"]').focus();
+    }
+    var a = b.dataset.dv;
+    if (a === 'case') editCase(cur());
+    if (a === 'ratio') {
+      var v = $$('[data-ratio]').map(function (i) { return Number(toHalf(i.value)); }), t = v.reduce(function (s, x) { return s + x; }, 0);
+      if (v.some(function (x) { return !(x >= 0); }) || Math.abs(t - 100) > 0.5) { $('#dv-err').textContent = '割合の合計を100%にしてください（今は' + (isNaN(t) ? '数字でないものがあります' : Math.round(t * 10) / 10 + '%') + '）。'; return; }
+      DV.plan.target = v.map(function (x) { return x / t; }); DV.plan.id = 'custom'; renderDivide();
+    }
+    if (a === 'names') busy(b, '保存しています', async function () { await saveCase({ names: $$('[data-name]').map(function (i) { return i.value.trim(); }) }); renderDivide(); toast('名前を保存しました'); });
+    if (a === 'save') busy(b, '保存しています', async function () { await saveCase({ plan: planOut() }); toast('この案を保存しました'); });
+    if (a === 'memo') busy(b, '作っています', async function () {
+      var r = await api('saveItem', { item: { type: 'memo', kind: 'memo', title: cur().name + 'の分け方の案', memo: planText(), date: today() } });
+      replace(r.item); S.scope = 'mine'; go('list'); openShare(r.item, S.me.contacts.length ? 'selected' : 'private');
+    });
+  });
+  $('#t-divide').addEventListener('change', function (e) {
+    var h = e.target.dataset.holder;
+    if (h) { DV.plan.holder[h] = e.target.value === 'pool' ? 'pool' : Number(e.target.value); DV.plan.id = 'custom'; renderDivide(); $('[data-holder="' + h + '"]').focus(); }
+    if (e.target.id === 'dv-even') { DV.plan.even = e.target.checked; drawDivide(); $('#dv-even').focus(); }
+  });
+
+  /* ================================================================ */
+  /* 手続きの案内                                                      */
+  /* ================================================================ */
+  function stepDue(s, c) {
+    var base = c && (c.knownDate || c.deathDate); if (!base || !s.due) return '';
+    var d = Tax.after(base, s.due, s.roll);
+    return s.id === 'registry' && d < '2027-03-31' ? '2027-03-31' : d;
+  }
+  function renderSteps() {
+    var P = Procedures, c = cur(), dead = !!(c && (c.deathDate || c.knownDate)), done = c && c.done || [], t = today();
+    var adv = {}; P.advisers.forEach(function (a) { adv[a.id] = a; });
+    var next = dead && P.steps.filter(function (s) { return stepDue(s, c) && done.indexOf(s.id) < 0 && s.phase !== 'before'; }).sort(function (a, b) { return stepDue(a, c) < stepDue(b, c) ? -1 : 1; }).filter(function (s) { return stepDue(s, c) >= t; })[0];
+    $('#st-body').innerHTML = (dead ? '<p class="notice">「' + esc(c.name) + '」の日付で期限を計算しています。' + (next ? '次の目安は<b>' + next.name + '</b>、' + jdate(stepDue(next, c)) + '（あと' + Tax.daysBetween(t, stepDue(next, c)) + '日）です。' : '') + '</p>'
+        : '<p class="notice">亡くなった日を入れると、それぞれの期限を日付で表示します。<button type="button" class="link" data-st="case">家族構成と日付を入れる</button></p>') +
+      P.phases.filter(function (p) { return !(dead && p.living); }).map(function (p) {
+        return '<section class="phase"><h2>' + p.name + '</h2>' + P.steps.filter(function (s) { return s.phase === p.id; }).map(function (s) {
+          var d = stepDue(s, c), ok = done.indexOf(s.id) >= 0, n = d ? Tax.daysBetween(t, d) : 0, a = adv[s.who];
+          return '<details class="step' + (ok ? ' ok' : '') + '"' + (next && next.id === s.id ? ' open' : '') + '><summary><b>' + s.name + '</b><span>' + (ok ? '済み' : d ? jdate(d) + (n < 0 ? '<em>期限の目安を過ぎています</em>' : 'まで') : s.limit || '') + '</span></summary>' +
+            '<p>' + s.what + '</p><dl>' + (s.limit ? '<dt>時期</dt><dd>' + s.limit + '</dd>' : '') + '<dt>行くところ</dt><dd>' + s.where + '</dd>' + (s.docs ? '<dt>持ち物・書類</dt><dd>' + s.docs + '</dd>' : '') + (a ? '<dt>相談先</dt><dd>' + a.pro + '</dd>' : '') + '</dl>' +
+            (s.link ? '<p><a href="' + s.link + '" target="_blank" rel="noopener noreferrer">公式の案内を見る</a></p>' : '') +
+            (c ? '<label class="check"><input type="checkbox" data-step="' + s.id + '"' + (ok ? ' checked' : '') + '><span>済んだ、または当てはまらない</span></label>' : '') + '</details>';
+        }).join('') + '</section>';
+      }).join('') +
+      '<section class="phase"><h2>困ったときの相談先</h2><div class="advs">' + P.advisers.map(function (a) {
+        return '<div><h3>' + a.name + '</h3><p><b>' + a.pro + '</b></p><p>' + a.ask + '</p><p>' + a.free + '</p>' + (a.link ? '<p><a href="' + a.link + '" target="_blank" rel="noopener noreferrer">案内を見る</a></p>' : '') + '</div>';
+      }).join('') + '</div></section><p class="fine">' + P.checked + 'に確認した一般的な案内です。必要な手続きや書類は、家族の状況や市区町村で変わります。期限は目安なので、早めに窓口で確かめてください。</p>';
+  }
+  $('#st-body').addEventListener('click', function (e) { if (e.target.closest('[data-st=case]')) editCase(cur()); });
+  $('#st-body').addEventListener('change', function (e) {
+    var id = e.target.dataset.step; if (!id) return;
+    var on = e.target.checked;
+    busy(null, '', async function () {
+      try { await saveCase({ done: (cur().done || []).filter(function (d) { return d !== id; }).concat(on ? id : []) }); } finally { renderSteps(); }
+    });
+  });
 
   /* ================================================================ */
   /* AIのモードと思考レベル                                            */
@@ -337,7 +492,7 @@
   function body(i) {
     var p = i.photo ? '<button type="button" data-photo="' + esc(i.id) + '">写真を見る</button>' : '', a = i.audio ? '<button type="button" data-audio="' + esc(i.id) + '">音声を聞く</button>' : '';
     return '<div><h3>' + esc(i.title) + '</h3><p class="meta">' + [kindName(i), jdate(i.date), i.done ? '済み' : '', i.shared ? i.ownerNick + 'さんから' : ''].filter(String).map(esc).join('　') + '</p>' +
-      (i.address ? '<p class="meta">' + esc(i.address) + '</p>' : '') + (i.memo ? '<p class="memo">' + esc(i.memo) + '</p>' : '') + '</div>' +
+      (i.address ? '<p class="meta">' + esc(i.address) + '</p>' : '') + (!i.shared && i.val && i.val.amount === i.amount ? '<p class="meta">' + esc(i.val.how) + '試算（' + jdate(i.val.at) + '）</p>' : '') + (i.memo ? '<p class="memo">' + esc(i.memo) + '</p>' : '') + '</div>' +
       '<p class="amt">' + (i.amountHidden ? '<small>金額は非公開</small>' : i.amount !== null ? yen(i.amount) : '') + '</p>' +
       (i.shared && (p || a) ? '<div class="tools">' + p + a + '</div>' : '') + (i.shared ? '' : '');
   }
@@ -466,7 +621,7 @@
   function readAmount() { var n = parseYen(F.amount.value); $('#amount-read').textContent = n ? man(n) : isNaN(n) ? '数字か「300万」の形で入れてください' : ''; }
   $$('[name=type]', form).forEach(function (r) { r.onchange = function () { setKinds(); }; });
   F.kind.onchange = syncForm;
-  F.amount.oninput = readAmount;
+  F.amount.oninput = function () { S.fromNotice = false; readAmount(); showHow(); };
   form.addEventListener('input', function (e) { var l = e.target.closest('.unsure'); if (l) l.classList.remove('unsure'); });
 
   function renderForm() {
@@ -484,7 +639,7 @@
     syncForm();
   }
   function resetForm() {
-    S.editing = null; form.reset(); clearPhoto(); setKinds();
+    S.editing = null; S.val = null; S.fromNotice = false; form.reset(); showHow(); clearPhoto(); setKinds();
     $$('.unsure', form).forEach(function (x) { x.classList.remove('unsure'); });
     $('#ai-note').hidden = true; $('#ways').hidden = false; $('#kept-photo').hidden = true;
     $('#add-title').textContent = '登録する'; $('#form-title').textContent = '内容を確かめて登録';
@@ -494,7 +649,7 @@
   }
   function editItem(i) {
     resetForm(); go('add');
-    S.editing = i; fill(i);
+    S.editing = i; S.val = i.val || null; fill(i); showHow();
     $('#ways').hidden = true;
     $('#add-title').textContent = '登録を直す'; $('#form-title').textContent = i.title;
     $('#item-save').textContent = '変更を保存する'; $('#item-cancel').textContent = 'やめる';
@@ -515,13 +670,129 @@
       var r = await api('saveItem', {
         item: { id: old ? old.id : undefined, type: t, kind: t === 'memo' ? 'memo' : k, title: F.title.value, amount: t === 'memo' ? null : amount, date: F.date.value,
           address: place ? F.address.value : '', area: estate ? area : 0, residence: k === 'land' && F.residence.checked,
-          video: estate || k === 'realestate' ? F.video.value : '', memo: F.memo.value, caseId: t === 'asset' ? F.caseId.value : '', done: t === 'event' && F.done.checked },
+          video: estate || k === 'realestate' ? F.video.value : '', memo: F.memo.value, caseId: t === 'asset' ? F.caseId.value : '', done: t === 'event' && F.done.checked,
+          val: estate && S.val && S.val.amount === amount ? S.val : null },
         photo: S.photo, removePhoto: !!($('#drop-photo') && $('#drop-photo').checked)
       });
       replace(r.item); resetForm(); S.scope = 'mine'; go('list');
       toast(old ? '変更を保存しました' : '非公開で登録しました');
     }, $('.error', form));
   };
+
+
+  /* ---- 評価額の試算 ---- */
+  var V = $('#f-val'), E = V.elements, near = null, valNow = null;
+  function num(n) { var s = toHalf(E[n].value).replace(/[,\s㎡円]/g, ''); return s ? Number(s) : 0; }
+  function money(n) { return parseYen(E[n].value) || 0; }
+  function frac(n) {
+    var s = toHalf(E[n].value).replace(/[\s,]/g, '').replace('／', '/'); if (!s) return 1;
+    var m = /^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/.exec(s), v = m ? m[1] / m[2] : NaN;
+    if (!(v > 0 && v <= 1)) throw { code: 'INPUT', message: '持分は「1/2」のような分数で入れてください。' };
+    return v;
+  }
+  function valKind() { return F.kind.value; }
+  function syncVal() {
+    var k = valKind(), man = E.isMansion.checked, land = k === 'land' || (k === 'rental' && E.withLand.checked), bld = k !== 'land';
+    var use = k === 'land' ? E.use.value : 'rented';
+    var on = { rental: k === 'rental', land: land, landonly: k === 'land', house: !man, mansion: man, building: bld, age: bld || man, guess: bld,
+      lease: land && use !== 'own', rent: k === 'rental' || (k === 'land' && use === 'rented') };
+    $$('[data-v]', V).forEach(function (x) { x.hidden = !x.dataset.v.split(' ').every(function (n) { return on[n]; }); });
+    return { land: land, bld: bld, man: man, use: use };
+  }
+  $('#val-open').onclick = function () {
+    V.reset(); near = null; valNow = null;
+    var old = S.editing && S.editing.val && S.editing.kind === valKind() ? S.editing.val.input : null;
+    if (old) Object.keys(old).forEach(function (n) { if (E[n]) { if (E[n].type === 'checkbox') E[n].checked = old[n] === 'yes'; else E[n].value = old[n]; } });
+    if (F.address.value) E.address.value = F.address.value;
+    if (F.area.value && valKind() === 'land') E.area.value = F.area.value;
+    // 通知書の写真から入った金額は固定資産税評価額なので、換算のもとに使う
+    if (S.fromNotice && F.amount.value) E[valKind() === 'land' ? 'landFixed' : 'houseFixed'].value = F.amount.value;
+    if (E.landFixed.value || E.line.value) $('details', V).open = true;
+    $('#val-out').hidden = $('#val-use').hidden = true; $('.error', V).textContent = '';
+    syncVal(); A.openDialog('d-val');
+  };
+  V.addEventListener('input', function (e) {
+    if (e.target.name === 'near') return;
+    if (e.target.name === 'address') near = null;
+    syncVal(); $('#val-out').hidden = $('#val-use').hidden = true;
+  });
+  V.onsubmit = function (e) {
+    e.preventDefault();
+    busy($('button.primary.wide', V), '調べています', async function () {
+      var w = syncVal(), bad = function (m) { throw { code: 'INPUT', message: m }; };
+      $$('input[inputmode=decimal],input[inputmode=numeric]', V).forEach(function (i) {
+        if (i.closest('[hidden]')) return;
+        var yen = i.name === 'landFixed' || i.name === 'houseFixed', v = yen ? parseYen(i.value) : num(i.name);
+        if (isNaN(v) || v < 0) bad('「' + i.closest('label').firstChild.textContent + '」は数字で入れてください。');
+      });
+      if (w.land && !num('line') && !money('landFixed')) {
+        if (!E.address.value.trim()) bad('土地の所在地を入れてください。路線価か固定資産税評価額でも試算できます。');
+        if (!w.man && !num('area')) bad('土地の面積を入れてください。');
+        if (!near) near = await api('landPrice', { address: E.address.value });
+      } else if (w.land && num('line') && !w.man && !num('area')) bad('路線価で試算するには、土地の面積が必要です。');
+      if (w.land && num('ratio') && !money('landFixed')) bad('評価倍率で試算するには、土地の固定資産税評価額が必要です。');
+      if (w.man && !(num('site') && E.siteShare.value.trim() && num('own') && num('floors') && num('year'))) bad('マンションの補正には、敷地全体の面積、敷地の持分、専有面積、総階数、建てた年が必要です。');
+      if (w.bld && !money('houseFixed') && !(num('year') && (w.man ? num('own') : num('floorArea')))) bad('建物は、固定資産税評価額か、建てた年と床面積を入れてください。');
+      if (num('year') && (num('year') < 1868 || num('year') > +today().slice(0, 4))) bad('建てた年は西暦で入れてください。');
+      drawVal();
+    }, $('.error', V));
+  };
+  function drawVal() {
+    var w = syncVal(), share = frac('share'), years = num('year') ? Valuation.age(num('year'), num('month'), today()) : 0;
+    var rent = E.rent.value.trim() ? Math.min(100, num('rent')) / 100 : 1, parts = [], notes = [], sum = 0, how = [], fix = 1;
+    if (w.man) {
+      var ss = frac('siteShare'), mm = Valuation.mansion({ age: years, floors: num('floors'), floor: num('floor') || 1, site: num('site'), share: ss, own: num('own') });
+      fix = mm.rate;
+      notes.push(mm.note || '分譲マンションの補正率は' + fix.toFixed(3) + 'です。');
+    }
+    var row = function (n, sub, v) { return '<tr><th>' + n + '<br><small>' + sub + '</small></th><td>' + yen(v) + '</td></tr>'; };
+    var landArea = w.man ? Math.ceil(num('site') * frac('siteShare') * 100 - 1e-7) / 100 : num('area');
+    if (w.land) {
+      var sel = near && near.points[+(($('[name=near]:checked', V) || {}).value || 0)];
+      var l = Valuation.land({ area: landArea, share: share, use: w.use, lease: E.lease.value / 100, rent: rent, line: num('line'), depth: w.man ? 0 : num('depth'), width: w.man ? 0 : num('width'),
+        fixed: money('landFixed'), ratio: num('ratio'), koji: sel && sel.price, kojiAll: near && near.points.slice(0, 3).map(function (p) { return p.price; }), mansion: fix });
+      if (!l.length) throw { code: 'INPUT', message: '土地の試算に必要な数字が足りません。' };
+      parts.push(row('土地（' + l[0].name + '）', l[0].how, l[0].value)); sum += l[0].value; how.push('土地は' + l[0].name);
+      if (l[0].id === 'koji') {
+        if (l[0].low !== l[0].high) notes.push('近い3地点の価格で計算すると、土地は' + about(l[0].low) + 'から' + about(l[0].high) + 'の幅があります。');
+        notes.push('公示地価からの試算は、道路や土地の形の違いを反映しません。路線価図の数字を入れると、より正確になります。');
+      }
+      if (l[0].id === 'fixed') notes.push('0.7と0.8は全国の目安の割合です。路線価のない地域では、評価倍率を入れてください。');
+      l.slice(1).forEach(function (x) { notes.push('参考：' + x.name + '計算すると、土地は' + about(x.value) + 'です。'); });
+      var u = Valuation.useRate(w.use, E.lease.value / 100, rent);
+      if (u < 1) notes.push('土地の使い方による割合' + (Math.round(u * 1000) / 10) + '%をかけています（借地権割合' + E.lease.value + '%）。');
+      if (num('depth') || num('width')) notes.push('奥行と間口の補正は、普通の住宅地の割合です。角地やいびつな形の補正は入っていません。');
+    }
+    if (w.bld) {
+      var b = Valuation.building({ fixed: money('houseFixed'), structure: E.structure.value, floorArea: w.man ? num('own') : num('floorArea'), apartment: w.man || E.apartment.checked, age: years, share: share, rent: valKind() === 'rental' ? rent : 0, mansion: fix });
+      parts.push(row('建物（' + b.name + '）', b.how, b.value)); sum += b.value; how.push('建物は' + b.name);
+      if (b.id === 'guess') notes.push('建物は、東京法務局が登記に使う単価（令和6年度）から推計しています。地域や設備で変わるので、固定資産税評価額がわかればそちらを入れてください。');
+      if (valKind() === 'rental' && rent) notes.push('貸している分として、建物から' + Math.round(rent * 30) + '%を引いています。');
+    }
+    if (share < 1) notes.push('持分' + E.share.value + 'をかけた後の金額です。');
+    if (w.man && valKind() !== 'rental') notes.push(valKind() === 'land' ? 'これはマンションの敷地の分です。部屋の分は、分類を「建物」にして別に登録してください。' : 'これはマンションの部屋の分です。敷地の分は、分類を「土地」にして別に登録してください。');
+    var pts = near && w.land && !num('line') && !money('landFixed') ? '<h3>使う公示地価（' + near.year + '年）</h3><p class="fine">「' + esc(near.place) + '」の近くを調べました。場所が違うときは、所在地を直してください。</p><div class="choices">' + near.points.map(function (p, i) {
+      return '<label><input type="radio" name="near" value="' + i + '"' + (sel === p ? ' checked' : '') + '><span><b>' + p.price.toLocaleString() + '円/㎡</b><small>' + esc(p.use) + '、約' + (p.distance < 1000 ? p.distance + 'm' : (p.distance / 1000).toFixed(1) + 'km') + '先　' + esc(p.place) + '</small></span></label>';
+    }).join('') + '</div><p class="fine">このサービスは、国土交通省不動産情報ライブラリのAPI機能を使用していますが、提供情報の最新性、正確性、完全性等が保証されたものではありません。</p>' : '';
+    sum = Math.floor(sum / 1000) * 1000;
+    $('#val-out').innerHTML = '<div class="sheet"><table><tbody>' + parts.join('') + '<tr class="due"><th>評価額の目安</th><td>' + yen(sum) + '</td></tr></tbody></table><ul>' + notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></div>' + pts;
+    $('#val-out').hidden = $('#val-use').hidden = false;
+    valNow = { amount: sum, how: how.join('、'), at: today(), area: w.land ? landArea : 0 };
+    $('#val-out').scrollIntoView({ block: 'nearest' });
+  }
+  $('#val-out').addEventListener('change', function (e) { if (e.target.name === 'near') { var v = e.target.value; drawVal(); $('[name=near][value="' + v + '"]', V).focus(); } });
+  $('#val-use').onclick = function () {
+    var input = {};
+    $$('input[name],select[name]', V).forEach(function (i) { if (i.name === 'near') return; if (i.type === 'checkbox') input[i.name] = i.checked ? 'yes' : 'no'; else if (i.value) input[i.name] = i.value; });
+    S.val = { amount: valNow.amount, how: valNow.how, at: valNow.at, input: input };
+    S.fromNotice = false;
+    F.amount.value = valNow.amount.toLocaleString('ja-JP');
+    if (E.address.value && !E.address.closest('[hidden]')) F.address.value = E.address.value;
+    if (valNow.area) F.area.value = valNow.area;
+    readAmount(); showHow(); $('#d-val').close(); toast('評価額の目安を金額に入れました');
+  };
+  /** 金額を手で直したら、試算の説明は外す */
+  function showHow() { var v = S.val; $('#val-how').textContent = v && parseYen(F.amount.value) === v.amount ? v.how + '試算した目安です（' + jdate(v.at) + '）' : ''; }
 
   /* ---- 写真 ---- */
   function clearPhoto() { S.photo = null; $('#photo').value = ''; $('#photo-box').hidden = true; $('#photo-prev').innerHTML = ''; }
@@ -552,14 +823,17 @@
     });
   };
   var UNSURE = { amount: 'amount', date: 'date', address: 'address', area: 'area', title: 'title', kind: 'kind' };
-  function useDraft(r) {
+  function useDraft(r, photo) {
     fill(r.draft);
     r.unsure.forEach(function (n) { if (UNSURE[n] && F[UNSURE[n]].closest) F[UNSURE[n]].closest('label').classList.add('unsure'); });
     $('#ai-note').textContent = 'AIが読み取った内容です。元の書類と見比べ、違うところを直してから登録してください。'; $('#ai-note').hidden = false;
+    S.val = null; showHow();
+    S.fromNotice = !!photo && r.draft.amount && (r.draft.kind === 'land' || r.draft.kind === 'building');
+    if (S.fromNotice && r.draft.kind === 'land') $('#ai-note').textContent += '土地の金額は固定資産税評価額のままです。「評価額を自動で試算する」で相続税の評価額に直してください。';
     form.scrollIntoView({ block: 'start' }); tellModel(r);
   }
   $('#photo-read').onclick = function (e) {
-    busy(e.currentTarget, '読み取っています', async function () { useDraft(await api('extractPhoto', { ai: ai('extract'), photo: { mime: S.photo.mime, data: S.photo.data } })); });
+    busy(e.currentTarget, '読み取っています', async function () { useDraft(await api('extractPhoto', { ai: ai('extract'), photo: { mime: S.photo.mime, data: S.photo.data } }), true); });
   };
 
   /* ---- 声：間が空いても聞き続ける ---- */
@@ -800,7 +1074,7 @@
       box.innerHTML = '<h1>この内容は、まだ見られません</h1><p>' + esc(e.message) + '</p><div class="actions"><button type="button" id="leave" class="primary">' + (S.me ? '自分の画面へ' : 'ログインする') + '</button></div>';
       if (!S.me && e.code === 'LOGIN_REQUIRED') { A.session.set('next', token); A.local.set('next', token); }
     }
-    box.hidden = false;
+    box.hidden = false; $('#case-bar').hidden = true;
     $('#leave').onclick = function () { S.sharedView = null; if (S.me) { history.replaceState(null, '', 'app.html'); start(); } else location.href = 'index.html'; };
   }
   function start() { $('#tabs').hidden = false; go('home'); if (A.session.get('first')) { A.session.del('first'); A.openDialog('d-guide'); } }

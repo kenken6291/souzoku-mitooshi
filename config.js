@@ -14,7 +14,7 @@
 
   window.APP_CONFIG = {
     APP_NAME: '相続みとおし帳',
-    APP_VERSION: 'v1.0.0',
+    APP_VERSION: 'v1.1.0',
     ENV: env,
     GAS_WEB_APP_URL: GAS_URLS[env],
 

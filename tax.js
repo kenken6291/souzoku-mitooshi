@@ -164,7 +164,15 @@
     return !!d && addMonths(d, 60) > parse(today);
   }
 
-  var api = { RULES: RULES, heirs: heirs, totalTax: totalTax, estimate: estimate, deadlines: deadlines, giftAddBack: giftAddBack,
+  /** 起点の日から一定の日数・月数の後。roll=true なら、休みの日は次の開庁日へ延ばす */
+  function after(s, due, roll) {
+    var d = parse(s);
+    if (!d) return '';
+    d = due.months ? addMonths(d, due.months) : addDays(d, due.days);
+    return fmt(roll ? nextOpenDay(d) : d);
+  }
+
+  var api = { RULES: RULES, after: after, heirs: heirs, totalTax: totalTax, estimate: estimate, deadlines: deadlines, giftAddBack: giftAddBack,
               isHoliday: function (s) { return isHoliday(parse(s)); }, parse: parse, recentRental: recentRental,
               daysBetween: function (a, b) { return Math.round((parse(b) - parse(a)) / 864e5); } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Tax = api;

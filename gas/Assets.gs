@@ -67,6 +67,16 @@ function videoUrl_(v) {
   throw err_('BAD_VIDEO', '映像は https:// で始まるURLか、media/ファイル名.mp4 の形で入れてください。');
 }
 
+/** 評価額の試算に使った数字。直すときに呼び出すためのもので、共有相手には渡さない。 */
+function valuation_(v) {
+  if (!v || typeof v !== 'object' || !isFinite(v.amount)) return null;
+  var o = { amount: int_(v.amount, 0, 1e13), how: str_(v.how, 300), at: date_(v.at), input: {} };
+  Object.keys(v.input || {}).slice(0, 40).forEach(function (k) {
+    if (/^[a-zA-Z]{1,20}$/.test(k)) o.input[k] = str_(v.input[k], 200);
+  });
+  return o;
+}
+
 function saveItem_(p, ctx) {
   var q = p.item || {};
   if (ITEM_TYPES_.indexOf(q.type) === -1) throw err_('BAD_TYPE', '種類を選んでください。');
@@ -85,7 +95,8 @@ function saveItem_(p, ctx) {
     video: videoUrl_(q.video),
     memo: str_(q.memo, 5000),
     caseId: str_(q.caseId, 40),
-    done: q.done === true
+    done: q.done === true,
+    val: valuation_(q.val)
   };
   if (q.type === 'asset' && ['asset', 'memo'].indexOf(clean.kind) !== -1) clean.kind = 'other';
 
