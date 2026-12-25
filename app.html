@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: data: https:; frame-src blob: https://drive.google.com">
+<title>相続みとおし帳</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%230f6b50'/%3E%3Cpath d='M5 12v8M12 12v8M19 9v14M27 12v8M5 16h22' stroke='%23fff' stroke-width='2.4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="app">
+<header class="top">
+  <p class="brand">相続みとおし帳</p>
+  <div class="top-actions" id="top-actions" hidden>
+    <button type="button" class="ai-chip" data-open="d-ai"><span>AI</span><b id="ai-now"></b></button>
+    <button type="button" class="plain" data-open="d-guide">使い方</button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs" hidden aria-label="メニュー">
+  <button type="button" data-tab="home">見通し</button>
+  <button type="button" data-tab="list">一覧と共有</button>
+  <button type="button" data-tab="add" class="add">登録する</button>
+  <button type="button" data-tab="voice">読み上げ</button>
+  <button type="button" data-tab="settings">設定</button>
+</nav>
+
+<main id="main">
+  <p id="loading" class="loading">読み込んでいます</p>
+
+  <section id="t-shared" hidden></section>
+
+  <section id="t-home" hidden>
+    <div class="case-bar"><label>だれの相続<select id="case-select"></select></label>
+      <button type="button" id="case-edit">家族構成と日付</button>
+      <button type="button" class="plain" id="case-new">別の相続を追加</button></div>
+    <div id="alerts"></div>
+    <div id="deadline"></div>
+    <div class="cols">
+      <section class="sheet" id="calc" aria-label="相続税の概算"></section>
+      <div>
+        <section class="block" id="holdings"></section>
+        <section class="block">
+          <h2>試算をAIに解説してもらう</h2>
+          <label>聞きたいこと（空欄でも使えます）<textarea id="ex-q" rows="2" maxlength="1000" placeholder="例：配偶者の税額軽減とは何ですか"></textarea></label>
+          <button type="button" class="primary" id="ex-go">解説を見る</button>
+          <div id="ex-out" class="answer" hidden></div>
+          <p class="fine">制度の一般的な説明です。個別の判断は税理士か税務署に確認してください。</p>
+        </section>
+      </div>
+    </div>
+    <section class="block" id="earth"></section>
+  </section>
+
+  <section id="t-list" hidden>
+    <h1>一覧と共有</h1>
+    <div class="seg" role="group" aria-label="表示する範囲"><button type="button" data-scope="mine">自分の登録</button><button type="button" data-scope="shared">共有された項目</button></div>
+    <div class="filters"><label>種類<select id="flt"><option value="">すべて</option><option value="asset">資産・負債</option><option value="event">予定</option><option value="memo">メモ</option></select></label>
+      <label>探す<input id="find" type="search" placeholder="名前やメモの言葉"></label></div>
+    <div id="rows"></div>
+  </section>
+
+  <section id="t-add" hidden>
+    <h1 id="add-title">登録する</h1>
+    <div class="ways" id="ways">
+      <section class="block">
+        <h2>写真から読み取る</h2>
+        <p>固定資産税の通知書、登記のメモ、法事や家族会議の案内など。PDFも使えます。</p>
+        <p class="warn">マイナンバーや口座番号は、隠してから撮ってください。</p>
+        <label class="file primary">写真を選ぶ・撮る<input type="file" id="photo" accept="image/*,application/pdf"></label>
+        <div id="photo-box" hidden><div id="photo-prev"></div>
+          <button type="button" class="primary" id="photo-read">AIで読み取る</button> <button type="button" class="plain" id="photo-clear">写真を外す</button></div>
+      </section>
+      <section class="block">
+        <h2>声で入力する</h2>
+        <p>話の間が空いても聞き続けます。終わったら「確定」を押してください。</p>
+        <div class="mic" id="mic">
+          <button type="button" class="primary" data-mic="start">話し始める</button>
+          <button type="button" data-mic="pause" hidden>一時停止</button>
+          <button type="button" class="primary" data-mic="done" hidden>確定</button>
+          <span class="mic-state" role="status"></span>
+        </div>
+        <label>聞き取った文章<textarea id="mic-text" rows="4" maxlength="5000" placeholder="例：来年5月10日に、父の一周忌。費用は30万円くらい"></textarea></label>
+        <button type="button" id="mic-read">AIで項目に分ける</button> <button type="button" class="plain" id="mic-memo">そのままメモ欄へ</button>
+      </section>
+    </div>
+
+    <form id="item" class="sheet form" novalidate>
+      <h2 id="form-title">内容を確かめて登録</h2>
+      <p id="ai-note" class="notice" hidden></p>
+      <div class="seg" role="radiogroup" aria-label="登録する種類">
+        <label><input type="radio" name="type" value="asset" checked><span>資産・負債</span></label>
+        <label><input type="radio" name="type" value="event"><span>予定</span></label>
+        <label><input type="radio" name="type" value="memo"><span>メモ</span></label></div>
+      <div class="grid">
+        <label data-for="asset event">分類<select name="kind"></select></label>
+        <label>名前<input name="title" maxlength="80" required></label>
+        <label data-for="asset event"><span id="amount-label">金額</span><span class="unit"><input name="amount" inputmode="numeric" autocomplete="off"><i>円</i></span><small id="amount-read"></small></label>
+        <label><span id="date-label">日付</span><input name="date" type="date"></label>
+        <label data-for="asset">だれの相続の財産<select name="caseId"></select></label>
+        <label data-kind="land building rental realestate registry" class="w2">所在地<input name="address" maxlength="200"></label>
+        <label data-kind="land building rental">面積<span class="unit"><input name="area" inputmode="decimal"><i>㎡</i></span></label>
+        <label class="check w2" data-kind="land"><input type="checkbox" name="residence"><span>亡くなる方の自宅の土地で、「小規模宅地等の特例」を試算に入れる（要件の確認が必要です）</span></label>
+        <label data-kind="land building rental realestate" class="w2">Google Earth Studioの映像<input name="video" inputmode="url" placeholder="Driveの共有リンク、動画のURL、または media/ファイル名.mp4"></label>
+        <label class="w2">メモ<textarea name="memo" rows="4" maxlength="5000"></textarea></label>
+        <label class="check w2" data-for="event"><input type="checkbox" name="done"><span>済んだ（納付した・終わった）</span></label>
+      </div>
+      <p class="hint" id="kind-hint"></p>
+      <p id="kept-photo" hidden></p>
+      <p class="error" role="alert"></p>
+      <div class="actions"><button class="primary" id="item-save">非公開で登録する</button><button type="button" class="plain" id="item-cancel">入力を消す</button></div>
+    </form>
+  </section>
+
+  <section id="t-voice" hidden>
+    <h1>読み上げ</h1>
+    <section class="block narrow">
+      <div class="actions"><button type="button" id="v-summary">試算の内容を入れる</button><select id="v-item" aria-label="登録した項目を入れる"></select></div>
+      <label>読み上げる文章<textarea id="v-text" rows="9" maxlength="6000"></textarea></label>
+      <div class="actions"><button type="button" id="v-script">AIで聞きやすい原稿にする</button></div>
+      <div class="grid"><label>声<select id="v-voice"><option value="Kore">Kore（はっきり）</option><option value="Aoede">Aoede（やわらか）</option><option value="Leda">Leda（若々しい）</option><option value="Charon">Charon（落ち着き）</option><option value="Puck">Puck（明るい）</option></select></label>
+        <label>話し方<select id="v-style"><option value="calm">落ち着いてゆっくり</option><option value="bright">明るくはっきり</option></select></label></div>
+      <div class="actions"><button type="button" class="primary" id="v-make">音声を作る</button><button type="button" class="plain" id="v-device">端末の声で聞く</button></div>
+      <div id="v-out" hidden><audio controls id="v-audio"></audio>
+        <div class="actions"><a class="btn" id="v-dl" download="読み上げ.wav">音声を保存する</a><button type="button" id="v-drive">Google Driveに残す</button></div></div>
+    </section>
+  </section>
+
+  <section id="t-settings" hidden>
+    <h1>設定</h1>
+    <div class="cols even">
+      <div>
+        <section class="block"><h2>共有する相手</h2>
+          <p>相手の設定画面にある会員コードを入れると、見せる相手に選べるようになります。</p>
+          <form id="f-contact" class="inline"><label>相手の会員コード<input name="code" maxlength="20" autocomplete="off"></label><button class="primary">追加する</button></form>
+          <ul id="contacts" class="plainlist"></ul>
+          <h3>あなたの会員コード</h3>
+          <p class="temp"><code id="my-code"></code><button type="button" id="code-copy">コピー</button><button type="button" class="line" id="code-line">LINEで送る</button></p>
+        </section>
+        <section class="block"><h2>会員情報</h2>
+          <form id="f-nick" class="inline"><label>お名前（ニックネーム）<input name="nick" maxlength="20"></label><button>変更する</button></form>
+          <p id="my-mail"></p>
+          <button type="button" id="logout">ログアウト</button></section>
+      </div>
+      <div>
+        <section class="block"><h2>パスワードの変更</h2>
+          <form id="f-pw" novalidate><label>今のパスワード<input name="cur" type="password" autocomplete="current-password"></label>
+            <label>新しいパスワード<input name="p1" type="password" autocomplete="new-password"><small>8文字以上。英字と数字の両方を入れてください。</small></label>
+            <label>もう一度入力<input name="p2" type="password" autocomplete="new-password"></label>
+            <p class="error" role="alert"></p><button class="primary">パスワードを変更する</button></form></section>
+        <section class="block"><details><summary>退会する</summary>
+          <p>登録した内容と、保存した写真、音声をすべて消します。元には戻せません。</p>
+          <form id="f-bye" novalidate><label>パスワード<input name="pw" type="password" autocomplete="current-password"></label><p class="error" role="alert"></p><button class="danger">すべて消して退会する</button></form></details></section>
+      </div>
+    </div>
+    <section class="block" id="admin" hidden><h2>管理</h2><div id="admin-body"><button type="button" id="admin-load">会員とAIの記録を表示する</button></div></section>
+    <p class="fine" id="version"></p>
+  </section>
+</main>
+
+<dialog id="d-case" class="modal"><form id="f-case" novalidate>
+  <h2>家族構成と日付</h2>
+  <label>この相続の名前<input name="name" maxlength="30" placeholder="例：父の相続"></label>
+  <fieldset><legend>亡くなった日（まだの場合は空欄のまま）</legend>
+    <div class="grid"><label>亡くなった日<input type="date" name="deathDate"></label><label>それを知った日<input type="date" name="knownDate"><small>空欄なら亡くなった日で数えます</small></label></div></fieldset>
+  <fieldset><legend>法定相続人</legend>
+    <label class="check"><input type="checkbox" name="spouse"><span>配偶者がいる</span></label>
+    <div class="grid"><label>実子の人数<input type="number" name="children" min="0" max="20" inputmode="numeric"></label><label>養子の人数<input type="number" name="adopted" min="0" max="20" inputmode="numeric"></label>
+      <label>父母の人数<input type="number" name="parents" min="0" max="2" inputmode="numeric"><small>子がいないとき</small></label><label>兄弟姉妹の人数<input type="number" name="siblings" min="0" max="20" inputmode="numeric"><small>子も父母もいないとき</small></label></div>
+    <p class="fine">相続放棄をした人も数に入れます。先に亡くなった子の代わりに孫が相続する場合など、孫がいるときは税理士に確認してください。</p></fieldset>
+  <label>配偶者が受け取る割合<span class="unit"><input type="number" name="spouseRate" min="0" max="100" inputmode="numeric" placeholder="空欄なら法定相続分"><i>%</i></span></label>
+  <p class="error" role="alert"></p>
+  <div class="actions"><button class="primary">保存する</button><button type="button" class="plain" data-close>やめる</button><button type="button" class="danger" id="case-del">この相続を消す</button></div>
+</form></dialog>
+
+<dialog id="d-share" class="modal"><form id="f-share" novalidate>
+  <h2>公開範囲</h2><p id="share-name"></p>
+  <div class="choices">
+    <label><input type="radio" name="level" value="private"><span><b>非公開</b><small>自分だけが見られます</small></span></label>
+    <label><input type="radio" name="level" value="selected"><span><b>選んだ会員だけ</b><small>家族や友人など、複数人を選べます</small></span></label>
+    <div id="share-members" class="members"></div>
+    <label><input type="radio" name="level" value="members"><span><b>登録会員の全員</b><small>知らない会員も見られます</small></span></label>
+    <label><input type="radio" name="level" value="public"><span><b>会員でない人にも公開</b><small>リンクを知っている人は、だれでも見られます</small></span></label>
+  </div>
+  <fieldset><legend>いっしょに見せる情報</legend>
+    <label class="check"><input type="checkbox" name="amount"><span>金額</span></label>
+    <label class="check"><input type="checkbox" name="files"><span>写真と音声</span></label>
+    <label class="check"><input type="checkbox" name="place"><span>所在地と映像</span></label>
+    <p class="fine">名前、日付、メモは必ず表示されます。メモに書いた金額などにも注意してください。</p></fieldset>
+  <p class="error" role="alert"></p>
+  <div class="actions"><button class="primary">公開範囲を保存する</button><button type="button" class="plain" data-close>やめる</button></div>
+</form></dialog>
+
+<dialog id="d-send" class="modal"><h2>リンクを送る</h2><p id="send-note"></p>
+  <div class="actions"><a class="btn line" id="send-line" target="_blank" rel="noopener">LINEで送る</a><button type="button" id="send-other">ほかのアプリで送る</button><button type="button" id="send-copy">リンクをコピー</button><button type="button" class="plain" data-close>閉じる</button></div></dialog>
+
+<dialog id="d-photo" class="modal wide"><div id="photo-full"></div><button type="button" class="wide" data-close>閉じる</button></dialog>
+
+<dialog id="d-ai" class="modal"><h2>AIのモード</h2><div class="choices" id="ai-modes"></div><h2>思考レベル</h2><div class="choices" id="ai-levels"></div><button type="button" class="primary wide" data-close>この設定で使う</button></dialog>
+
+<dialog id="d-guide" class="modal"><h2>使い方</h2>
+  <ol class="guide">
+    <li><details open><summary>家族構成を入れる</summary><p>「見通し」の「家族構成と日付」で、配偶者の有無と子の人数などを入れます。亡くなった日を入れると、3か月、4か月、10か月の期限が出ます。</p></details></li>
+    <li><details><summary>写真や声で登録する</summary><p>「登録する」で通知書などの写真を選び、「AIで読み取る」を押します。声なら「話し始める」を押して、間が空いても気にせず話し、「確定」を押します。</p><p>読み取った内容は必ず元の書類と見比べ、直してから登録してください。</p></details></li>
+    <li><details><summary>見せる相手を決める</summary><p>登録した内容は、すべて非公開で始まります。家族に見せるには、まず「設定」で相手の会員コードを追加します。次に「一覧と共有」のスイッチを入れ、相手を選びます。スイッチを切ると、すぐ非公開に戻ります。</p></details></li>
+    <li><details><summary>LINEで送る</summary><p>公開した項目の「リンクを送る」から、LINEを選びます。非公開に戻すと、それまでに送ったリンクは使えなくなります。</p></details></li>
+    <li><details><summary>読み上げて聞く</summary><p>「読み上げ」で文章を入れて「音声を作る」を押します。作った音声は端末に保存することも、Google Driveに残すこともできます。</p></details></li>
+    <li><details><summary>不動産を空から見る</summary><p>Google Earth Studioで作った動画をGoogle Driveに置き、共有リンクを資産の「映像」欄に貼ります。家族にも見せるときは、Drive側でもその動画を「リンクを知っている全員」にしてください。</p></details></li>
+  </ol>
+  <button type="button" class="primary wide" data-close>閉じる</button></dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="tax.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

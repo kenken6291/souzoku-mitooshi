@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:">
+<title>相続みとおし帳</title>
+<meta name="description" content="相続の期限、財産、納税の目安を家族で記録するサイト">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%230f6b50'/%3E%3Cpath d='M5 12v8M12 12v8M19 9v14M27 12v8M5 16h22' stroke='%23fff' stroke-width='2.4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="gate">
+<main class="gate-grid">
+  <section class="gate-intro">
+    <p class="brand">相続みとおし帳</p>
+    <h1>相続税の期限は、<br>10か月で来ます。</h1>
+    <p>いつまでに、いくら必要か。財産の記録と納税の目安を、家族と同じ画面で確かめられます。</p>
+    <div class="ruler demo" aria-label="亡くなったことを知った日からの主な期限">
+      <div class="track"></div>
+      <div class="tick start" style="--x:0"><b>はじまり</b><span>知った日</span></div>
+      <div class="tick" style="--x:30"><b>3か月</b><span>相続放棄</span></div>
+      <div class="tick low" style="--x:40"><b>4か月</b><span>準確定申告</span></div>
+      <div class="tick key" style="--x:100"><b>10か月</b><span>申告と納税</span></div>
+    </div>
+  </section>
+
+  <section class="gate-form" aria-live="polite">
+    <p id="next-note" class="notice" hidden>共有された内容を見るには、ログインしてください。</p>
+
+    <form id="f-login" novalidate>
+      <h2>ログイン</h2>
+      <label>メールアドレス<input name="email" type="email" autocomplete="username" required></label>
+      <label>パスワード<input name="password" type="password" autocomplete="current-password" required></label>
+      <label class="check"><input name="keep" type="checkbox"><span>この端末でログインを残す（最長6時間）</span></label>
+      <p class="error" role="alert"></p>
+      <button class="primary wide">ログイン</button>
+      <p class="links"><button type="button" class="link" data-go="f-register">はじめての方は会員登録</button>
+      <button type="button" class="link" data-go="f-forgot">パスワードを忘れた</button></p>
+    </form>
+
+    <form id="f-register" hidden novalidate>
+      <h2>会員登録</h2>
+      <label>お名前（ニックネーム）<input name="nick" maxlength="20" autocomplete="nickname" required></label>
+      <label>メールアドレス<input name="email" type="email" autocomplete="email" required></label>
+      <fieldset class="consents">
+        <legend>登録には、次の3つすべてへの同意が必要です</legend>
+        <label class="check"><input type="checkbox" name="terms"><span>注意書きと免責事項を読み、同意します</span></label>
+        <label class="check"><input type="checkbox" name="self"><span>利用も申告の判断も、自分の責任で行います</span></label>
+        <label class="check"><input type="checkbox" name="parties"><span>親族や相続人との問題は、当事者の間で解決します</span></label>
+        <button type="button" class="link" data-open="d-terms">利用規約と免責事項を読む</button>
+      </fieldset>
+      <p class="error" role="alert"></p>
+      <button class="primary wide" id="b-register" disabled>同意して登録する</button>
+      <p class="links"><button type="button" class="link" data-go="f-login">ログインに戻る</button></p>
+    </form>
+
+    <form id="f-forgot" hidden novalidate>
+      <h2>仮パスワードの再発行</h2>
+      <p>登録したメールアドレスに、仮パスワードを送ります。今のパスワードも、新しいものに変えるまで使えます。</p>
+      <label>メールアドレス<input name="email" type="email" autocomplete="email" required></label>
+      <p class="error" role="alert"></p>
+      <button class="primary wide">仮パスワードを送る</button>
+      <p class="links"><button type="button" class="link" data-go="f-login">ログインに戻る</button></p>
+    </form>
+
+    <div id="f-sent" hidden>
+      <h2>メールを確認してください</h2>
+      <p id="sent-text"></p>
+      <button type="button" class="primary wide" data-go="f-login">ログインへ進む</button>
+    </div>
+
+    <div id="f-temp" hidden>
+      <h2>仮パスワードを控えてください</h2>
+      <p>この画面を閉じると、もう表示できません。24時間以内にログインしてください。</p>
+      <p class="temp"><code id="temp-pw"></code><button type="button" id="temp-copy">コピー</button></p>
+      <button type="button" class="primary wide" data-go="f-login">ログインへ進む</button>
+    </div>
+  </section>
+</main>
+<footer class="gate-foot">
+  <p>このサイトは資産と相続の情報を整理する道具です。税務代理や法的な助言は行いません。</p>
+  <p><button type="button" class="link" data-open="d-terms">利用規約と免責事項</button> <span id="version"></span></p>
+</footer>
+
+<dialog id="d-change" class="modal">
+  <form id="f-change" novalidate>
+    <h2>新しいパスワードを決めてください</h2>
+    <p>仮パスワードでログインしました。続けるには、ご自分のパスワードが必要です。</p>
+    <label>新しいパスワード<input name="p1" type="password" autocomplete="new-password" required><small>8文字以上。英字と数字の両方を入れてください。</small></label>
+    <label>もう一度入力<input name="p2" type="password" autocomplete="new-password" required></label>
+    <p class="error" role="alert"></p>
+    <button class="primary wide">パスワードを決めて始める</button>
+  </form>
+</dialog>
+
+<dialog id="d-terms" class="modal">
+  <h2>利用規約と免責事項</h2>
+  <div class="terms">
+    <h3>注意書きと免責事項</h3>
+    <p>このサイトは、資産と相続に関する情報の記録と整理を助ける道具です。税理士法に定める税務代理、税務書類の作成、税務相談や、法律上の助言は行いません。</p>
+    <p>表示される相続税額、期限、AIの読み取り結果と解説は目安です。土地の評価、特例の適用、贈与の扱いなどで実際の金額は変わります。申告の前に、必ず税理士または税務署に確認してください。</p>
+    <p>表示内容の誤り、サービスの停止、データの消失によって生じた損害について、運営者は責任を負いません。ただし、運営者の故意または重大な過失による場合など、法令で責任を免れない場合を除きます。大切な記録は別にも控えてください。</p>
+    <h3>自己責任での利用と申告の判断</h3>
+    <p>入力した情報の正しさ、公開範囲の設定、申告や納税をするかどうかの判断は、利用者ご自身の責任で行ってください。</p>
+    <h3>当事者間での問題解決</h3>
+    <p>遺産の分け方、共有した情報の扱いなど、親族、相続人、その他の利用者との間に生じた問題は、当事者の間で解決してください。運営者は仲裁や連絡の取り次ぎを行いません。</p>
+    <h3>情報の扱い</h3>
+    <p>登録した内容は、運営者のGoogleスプレッドシートとGoogleドライブに保存されます。運営者は、保守のために技術上は内容を見られる立場にあります。写真の読み取り、解説、読み上げを使うと、その内容がGoogleのGemini APIに送られます。無料枠で運用している場合、送った内容がGoogleのサービス改善に使われることがあります。</p>
+    <p>マイナンバー、口座番号、カード番号、暗証番号は登録しないでください。書類の写真を使うときは、これらを隠して撮ってください。</p>
+    <p>他人になりすますこと、本人の了解なく他人の情報を公開すること、サービスに過度な負荷をかけることを禁じます。違反があったときは利用を停止します。</p>
+  </div>
+  <button type="button" class="primary wide" data-close>閉じる</button>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="auth.js"></script>
+</body>
+</html>
