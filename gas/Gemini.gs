@@ -4,14 +4,14 @@
  */
 
 /* 使ってよいモデル。config.js のモデル名を変えたら、ここか ALLOWED_MODELS にも足す。 */
-var DEFAULT_MODELS_ = ['gemini-helium', 'gemini-4-neon', 'gemini-4-carbon', 'gemini-3.8-flash'];
+var DEFAULT_MODELS_ = ['gemini-helium', 'gemini-3.8-flash'];
 var DEFAULT_TTS_ = 'gemini-3.8-flash-tts';
 var THINKING_ = ['low', 'medium', 'high'];
 var VOICES_ = ['Kore', 'Aoede', 'Leda', 'Zephyr', 'Puck', 'Charon', 'Fenrir'];
 
 function csv_(v) { return String(v).split(/[\s,]+/).filter(String); }
 
-/** 鍵つきモード（Carbon）を使える人。UNLOCK_LOCKED_MODE = admin（既定） / all / none */
+/** 鍵つきモードを使える人。UNLOCK_LOCKED_MODE = admin（既定） / all / none */
 function canUseLocked_(admin) {
   var v = prop_('UNLOCK_LOCKED_MODE', 'admin');
   return v === 'all' || (v === 'admin' && admin);
@@ -21,12 +21,8 @@ function canUseLocked_(admin) {
 function pickModel_(p, ctx) {
   var ai = p.ai || {};
   var allowed = csv_(prop_('ALLOWED_MODELS', DEFAULT_MODELS_.join(',')));
-  var locked = csv_(prop_('LOCKED_MODELS', 'gemini-4-carbon'));
   var base = prop_('FALLBACK_MODEL', 'gemini-helium');
-  var model = allowed.indexOf(ai.model) !== -1 ? ai.model : base;
-  if (locked.indexOf(model) !== -1 && !canUseLocked_(isAdmin_(ctx.user))) {
-    throw err_('LOCKED_MODE', '「コードと複雑な作業」は、管理者が許可した会員だけが使えます。別のモードを選んでください。');
-  }
+  var model = allowed.indexOf(ai.model) !== -1 && !/neon|carbon/i.test(ai.model) ? ai.model : base; // Neon・Carbon は使わない
   return { models: [model, base], thinking: THINKING_.indexOf(ai.thinking) === -1 ? 'low' : ai.thinking };
 }
 

@@ -20,21 +20,17 @@
 
     /** モデル名はここだけ直せば切り替わる（GAS側の許可リスト ALLOWED_MODELS にも足すこと） */
     GEMINI_MODEL_VERSIONS: {
-      helium: 'gemini-helium',
-      neon: 'gemini-4-neon',
-      carbon: 'gemini-4-carbon'
+      helium: 'gemini-helium'
     },
 
     MODES: [
       { id: 'auto', name: '自動モード', note: 'ニーズに合わせて切り替え', engine: '', model: null },
-      { id: 'daily', name: '日々の暮らしをサポート', note: '読み取りやメモに', engine: 'ヘリウム', model: 'helium', isNew: true },
-      { id: 'analysis', name: '詳細な分析', note: '試算の解説をじっくり', engine: 'Neon', model: 'neon' },
-      { id: 'complex', name: 'コードと複雑な作業', note: '管理者が許可した会員だけ', engine: 'Carbon', model: 'carbon', locked: true }
+      { id: 'daily', name: '日々の暮らしをサポート', note: '読み取りやメモに', engine: 'ヘリウム', model: 'helium', isNew: true }
     ],
     DEFAULT_MODE: 'daily',
 
     /** 自動モードのとき、用途ごとに選ぶモデル */
-    AUTO_MODE_MAP: { extract: 'helium', narrate: 'helium', explain: 'neon' },
+    AUTO_MODE_MAP: { extract: 'helium', narrate: 'helium', explain: 'helium' },
 
     THINKING_LEVELS: [
       { id: 'low', name: '低', note: '高速かつ効率的' },

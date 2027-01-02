@@ -95,7 +95,7 @@ function issueTemp_(user, byEmail) {
 function mailTemp_(user, temp, lead) {
   var url = prop_('APP_URL');
   try {
-    MailApp.sendEmail({
+    siteMail_({
       to: user.email,
       name: '相続みとおし帳',
       subject: '【相続みとおし帳】仮パスワードのお知らせ',
@@ -121,6 +121,7 @@ function register_(p) {
   var email = email_(p.email);
   var nick = str_(p.nick, 20);
   if (!nick) throw err_('NO_NICK', 'お名前（ニックネーム）を入れてください。');
+  if (!accessAllowed_(email, nick)) throw err_('NO_NICK', accessMessage_()); // 許可制
   var c = p.consents || {};
   // 画面側だけでなく、サーバー側でも3つすべての同意を確かめる
   if (c.terms !== true || c.selfResponsibility !== true || c.partiesResolve !== true) {
@@ -147,7 +148,7 @@ function register_(p) {
     if (onScreen) throw err_('EXISTS', 'このメールアドレスは登録済みです。ログインするか、仮パスワードを再発行してください。');
     // 登録済みかどうかを画面では明かさず、本人のメールにだけ知らせる
     try {
-      MailApp.sendEmail({
+      siteMail_({
         to: email, name: '相続みとおし帳', subject: '【相続みとおし帳】すでに登録されています',
         body: 'このメールアドレスはすでに会員登録されています。\nパスワードを忘れたときは、ログイン画面の「パスワードを忘れた」から仮パスワードを受け取ってください。\n心当たりがないときは、このメールを無視してください。\n'
       });
